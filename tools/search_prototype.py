@@ -4,7 +4,7 @@
     uv run --project tools --extra rerank tools/search_prototype.py --rerank
 
 The Swift version must match these numbers. "Facts" is the share of each question's required facts that
-appear in the top 5 passages; it is not answer accuracy. Query words and passage layout follow
+appear in the passages returned (5, or up to PASSAGES with reranking); it is not answer accuracy. Query words and passage layout follow
 survival-llm (MIT, see evals/LICENSE.survival-llm). evals/rewrites.json holds keywords produced once by
 Apple's on-device model (tools/rewrite_queries.swift).
 """
@@ -37,6 +37,12 @@ once only or other our ours ourselves out over own same she should so some such 
 themselves then there these they this those through to too under until up very was we were what when where which
 while who whom why will with would you your yours yourself yourselves""".split()
 )
+# MedlinePlus sections that answer no emergency question but crowd out pages that do.
+OFF_TOPIC = re.compile(r"medlineplus\.gov/(genetics|lab-tests|recipes|about|medwords|webeval|medlineplus-|definitions)")
+# What the model reads: at most this many passages and characters (about 3,000 of its 8,192 tokens).
+PASSAGES = 10
+CHARACTERS = 12_000
+READ_ON = 2  # the best passages also bring the next part of their article, where warnings often are
 RANKED = "AND rank MATCH 'bm25(4.0, 1.0)' ORDER BY rank LIMIT 30"
 
 
@@ -62,6 +68,7 @@ class Library:
         self.db.execute("CREATE VIRTUAL TABLE temp.vocab USING fts5vocab(main, fts, row)")
         self.files = dict(self.db.execute("SELECT id, path FROM files"))
         self.frequency = {}
+        self.off_topic = self._off_topic()
         self.official = self._official_index()
 
     def passage(self, passage_id):
@@ -75,9 +82,23 @@ class Library:
             text = f.read(length).decode("utf-8", "replace")
         return {"id": passage_id, "doc": doc_id, "title": title, "source": source, "text": text}
 
+    def _off_topic(self):
+        pages = self.db.execute(
+            "SELECT p.id, d.url FROM passages p JOIN docs d ON d.id = p.doc_id "
+            "JOIN sources s ON s.id = d.source_id WHERE s.key = 'medlineplus'"
+        )
+        return {passage_id for passage_id, url in pages if OFF_TOPIC.search(url or "")}
+
+    def read_on(self, passage):
+        """A passage's text followed by the next part of the same article, if there is one."""
+        row = self.db.execute(
+            "SELECT id FROM passages WHERE doc_id = ? AND id > ? ORDER BY id LIMIT 1", (passage["doc"], passage["id"])
+        ).fetchone()
+        return passage["text"] + ("\n\n" + self.passage(row[0])["text"] if row else "")
+
     def _official_index(self):
         """A small index of only the official sources, with the same passage ids as the main one."""
-        path = CACHE / "official.sqlite"
+        path = CACHE / "official-v2.sqlite"
         if path.exists():
             return sqlite3.connect(path)
         print("building the official-sources index...", flush=True)
@@ -93,6 +114,8 @@ class Library:
             OFFICIAL,
         ).fetchall()
         for (passage_id,) in ids:
+            if passage_id in self.off_topic:
+                continue
             p = self.passage(passage_id)
             index.execute("INSERT INTO fts(rowid, title, body) VALUES(?, ?, ?)", (passage_id, p["title"], p["text"]))
         index.commit()
@@ -123,7 +146,8 @@ class Library:
         for ids in lists:  # reciprocal rank fusion
             for position, passage_id in enumerate(ids):
                 scores[passage_id] = scores.get(passage_id, 0) + 1 / (60 + position)
-        return sorted(scores, key=scores.get, reverse=True)
+        ranked = sorted(scores, key=scores.get, reverse=True)
+        return [passage_id for passage_id in ranked if passage_id not in self.off_topic]
 
     def top(self, ids, count):
         """The first passages from ids, at most one per article."""
@@ -164,12 +188,30 @@ def load_reranker():
     return TextCrossEncoder("Xenova/ms-marco-MiniLM-L-6-v2")
 
 
+def pool(library, question, rewrite, official_only=False):
+    """20 candidates for the question and rewrite together, plus the best 5 each finds alone, so that one bad
+    wording can't hide what the other would have found."""
+    found = library.top(library.candidates(words_for(question, rewrite), official_only), 20)
+    for words in (query_words(question), words_for("", rewrite)):
+        seen = {p["doc"] for p in found}
+        found += [p for p in library.top(library.candidates(words, official_only), 5) if p["doc"] not in seen]
+    return found
+
+
 def reranked(library, model, question, rewrite, official_only=False):
-    """The full pipeline: 20 candidates, re-sorted against the question and rewrite, best 5."""
-    pool = library.top(library.candidates(words_for(question, rewrite), official_only), 20)
+    """The full pipeline: the pool re-sorted against the question and rewrite, then as much as the model can read."""
+    found = pool(library, question, rewrite, official_only)
     query = " ".join([question, *rewrite])
-    scores = model.rerank(query, [(p["title"] + ". " + p["text"])[:700] for p in pool])
-    return [p for _, p in sorted(zip(scores, pool), key=lambda pair: -pair[0])][:5]
+    scores = model.rerank(query, [(p["title"] + ". " + p["text"])[:700] for p in found])
+    best = [p for _, p in sorted(zip(scores, found), key=lambda pair: -pair[0])][:PASSAGES]
+    results, size = [], 0
+    for position, passage in enumerate(best):
+        text = library.read_on(passage) if position < READ_ON else passage["text"]
+        length = len(passage["title"]) + len(text) + 1
+        if size + length <= CHARACTERS:  # whole passages only: a cut-off warning or dose is worse than none
+            results.append({**passage, "text": text})
+            size += length
+    return results
 
 
 def evaluate(search, questions, key):

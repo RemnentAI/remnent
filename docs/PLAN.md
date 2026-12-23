@@ -30,12 +30,17 @@ Update it to iOS 27.2 or later for the 8K context window.
 - **Models:** Apple's Foundation Models by default; Qwen 3.5 2B (and 4B if it proves stable) via MLX,
   downloaded from Hugging Face, pinned by revision and checksum.
 - **One turn:** search → show sources → rewrite the query → search again → rerank → answer from the
-  top 5 passages → the app adds citations and flags numbers not found in the sources.
+  best passages → the app adds citations and flags numbers not found in the sources.
 - **No advice of our own:** the model only restates the source text, and the sources are linked
   under every answer. No safety cards.
 - **Sensitive topics:** a word list checks each question and the model's search keywords for it. A
   flagged question shows a general notice to check the linked sources, searches official sources
   only, and shows the source passages first, with the generated answer below or on tap.
+
+**Third result (resilient search):** 84 of 112 expected facts were in the passages the model read,
+but only 31 of those reached the answers (29%/30% by wording). Answers said "the sources don't
+answer" more often, and reading 5 passages instead of 10 did not clearly help. Search is no longer
+the main limit; the model is.
 
 ## Search settings (measured)
 
@@ -46,11 +51,19 @@ On a Mac (M1 Pro, warm cache), with facts found in the top 5 passages over 22 qu
 | survival-llm's search | 53% | 30% | 0.5–0.75 s |
 | Narrow searches + rewrite | 53% | 58% | 0.06 s + 0.9 s rewrite |
 | Same + rerank | 58% | 63% | 0.4 s + 0.9 s rewrite |
+| Resilient search (below), up to 12,000 characters instead of 5 passages | 73% | 63% | 0.4 s + 0.9 s rewrite |
+
+With the phone's rewrites, the resilient search went from 58%/67% to 69%/79%. It reads about twice as
+much text, which accounts for part of the gain.
 
 - Index the official sources separately (51 MB).
 - On the main index, require the 3 rarest query words, then 2. Never rank a broad "any word" query.
 - Merge lists by reciprocal rank fusion, one passage per article.
-- Rerank 20 candidates against the question plus rewrite keywords.
+- Never depend on one wording: take 20 candidates for question and rewrite together, plus the best 5
+  for each alone.
+- Leave out MedlinePlus genetics, lab-test and recipe pages, which crowded out useful ones.
+- Rerank the candidates against the question plus rewrite keywords, keep up to 10, and give the top 2
+  the next part of their article too.
 
 These numbers were tuned on the same questions they're measured on, so treat them as optimistic.
 `tools/search_prototype.py` reproduces the pipeline; the Swift version must match it.
