@@ -33,9 +33,9 @@ Update it to iOS 27.2 or later for the 8K context window.
   top 5 passages → the app adds citations and flags numbers not found in the sources.
 - **No advice of our own:** the model only restates the source text, and the sources are linked
   under every answer. No safety cards.
-- **Sensitive topics:** a word list and the model both check each question; either can flag it. A
-  flagged question shows a general notice to check the linked sources, and is answered from official
-  sources only.
+- **Sensitive topics:** a word list checks each question and the model's search keywords for it. A
+  flagged question shows a general notice to check the linked sources, searches official sources
+  only, and shows the source passages first, with the generated answer below or on tap.
 
 ## Search settings (measured)
 
