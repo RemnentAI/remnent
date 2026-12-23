@@ -19,6 +19,17 @@ import Testing
     }
 }
 
+@Suite struct AnswerPromptTests {
+    @Test func numbersSourcesAndEndsWithTheQuestion() {
+        let passages = [
+            Passage(title: "Water", source: "a", text: "Boil it."),
+            Passage(title: "Fire", source: "b", text: "Vent it."),
+        ]
+        let prompt = AnswerPrompt.prompt(question: "Is it safe?", passages: passages)
+        #expect(prompt == "Sources:\n[1] Water\nBoil it.\n\n[2] Fire\nVent it.\n\nQuestion: Is it safe?")
+    }
+}
+
 @Suite struct RankFusionTests {
     @Test func itemsInSeveralListsRankFirst() {
         #expect(RankFusion.merge([[1, 2], [3, 2]]).first == 2)

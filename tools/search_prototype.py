@@ -65,14 +65,15 @@ class Library:
         self.official = self._official_index()
 
     def passage(self, passage_id):
-        doc_id, title, file_id, offset, length = self.db.execute(
-            "SELECT d.id, d.title, d.file_id, p.offset, p.length FROM passages p "
-            "JOIN docs d ON d.id = p.doc_id WHERE p.id = ?",
+        doc_id, title, source, file_id, offset, length = self.db.execute(
+            "SELECT d.id, d.title, s.key, d.file_id, p.offset, p.length FROM passages p "
+            "JOIN docs d ON d.id = p.doc_id JOIN sources s ON s.id = d.source_id WHERE p.id = ?",
             (passage_id,),
         ).fetchone()
         with open(PACK / "text" / self.files[file_id], "rb") as f:
             f.seek(offset)
-            return {"id": passage_id, "doc": doc_id, "title": title, "text": f.read(length).decode("utf-8", "replace")}
+            text = f.read(length).decode("utf-8", "replace")
+        return {"id": passage_id, "doc": doc_id, "title": title, "source": source, "text": text}
 
     def _official_index(self):
         """A small index of only the official sources, with the same passage ids as the main one."""
@@ -148,6 +149,28 @@ def quoted(words):
     return ['"' + w.replace('"', "") + '"' for w in words]
 
 
+def words_for(question, rewrite):
+    """The question's words, plus those of its rewrite phrases."""
+    words = query_words(question)
+    for phrase in rewrite:
+        words += query_words(phrase)
+    return list(dict.fromkeys(words))
+
+
+def load_reranker():
+    from fastembed.rerank.cross_encoder import TextCrossEncoder
+
+    return TextCrossEncoder("Xenova/ms-marco-MiniLM-L-6-v2")
+
+
+def reranked(library, model, question, rewrite):
+    """The full pipeline: 20 candidates, re-sorted against the question and rewrite, best 5."""
+    pool = library.top(library.candidates(words_for(question, rewrite)), 20)
+    query = " ".join([question, *rewrite])
+    scores = model.rerank(query, [(p["title"] + ". " + p["text"])[:700] for p in pool])
+    return [p for _, p in sorted(zip(scores, pool), key=lambda pair: -pair[0])][:5]
+
+
 def evaluate(search, questions, key):
     facts, times, on_topic = [], [], 0
     for item in questions:
@@ -166,28 +189,13 @@ def main():
     questions = json.loads((ROOT / "evals" / "questions.json").read_text())
     rewrites = json.loads((ROOT / "evals" / "rewrites.json").read_text())
 
-    def words_for(question, rewrite):
-        words = query_words(question)
-        for phrase in rewrites.get(question, []) if rewrite else []:
-            words += query_words(phrase)
-        return list(dict.fromkeys(words))
-
     setups = {
-        "narrow searches": lambda q: library.top(library.candidates(words_for(q, False)), 5),
-        "+ rewrite": lambda q: library.top(library.candidates(words_for(q, True)), 5),
+        "narrow searches": lambda q: library.top(library.candidates(words_for(q, [])), 5),
+        "+ rewrite": lambda q: library.top(library.candidates(words_for(q, rewrites.get(q, []))), 5),
     }
     if "--rerank" in sys.argv:
-        from fastembed.rerank.cross_encoder import TextCrossEncoder
-
-        model = TextCrossEncoder("Xenova/ms-marco-MiniLM-L-6-v2")
-
-        def reranked(question):
-            pool = library.top(library.candidates(words_for(question, True)), 20)
-            query = " ".join([question, *rewrites.get(question, [])])
-            scores = model.rerank(query, [(p["title"] + ". " + p["text"])[:700] for p in pool])
-            return [p for _, p in sorted(zip(scores, pool), key=lambda pair: -pair[0])][:5]
-
-        setups["+ rewrite + rerank"] = reranked
+        model = load_reranker()
+        setups["+ rewrite + rerank"] = lambda q: reranked(library, model, q, rewrites.get(q, []))
 
     for name, search in setups.items():
         for key in ("question", "casual"):

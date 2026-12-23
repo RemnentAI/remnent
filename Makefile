@@ -35,3 +35,20 @@ format:
 
 search-eval:     ## Downloads the 1.3 GB pack on first run
 	uv run --project tools tools/search_prototype.py
+
+# The model test on a connected iPhone: make eval-input, make eval-phone PHONE=<id>, make eval-fetch PHONE=<id>.
+# Find the id with: xcrun devicectl list devices
+BUNDLE_ID = $(shell sed -n 's/^APP_BUNDLE_ID = //p' App/Config.xcconfig)
+CONTAINER = --device $(PHONE) --domain-type appDataContainer --domain-identifier $(BUNDLE_ID)
+
+eval-input:      ## Pick each question's passages, on the Mac
+	uv run --project tools --extra rerank tools/make_eval_input.py
+
+eval-phone:      ## Install the app, copy the questions over and start the test
+	xcodebuild build -project $(PROJECT) -scheme Remnent -destination 'id=$(PHONE)' -allowProvisioningUpdates $(DERIVED) -quiet
+	xcrun devicectl device install app --device $(PHONE) build/DerivedData/Build/Products/Debug-iphoneos/Remnent.app
+	xcrun devicectl device copy to $(CONTAINER) --source .cache/eval/input.json --destination Documents/eval/input.json
+	xcrun devicectl device process launch --terminate-existing --device $(PHONE) -- $(BUNDLE_ID) -runEval
+
+eval-fetch:      ## Copy the answers back (safe to run while the test is going)
+	xcrun devicectl device copy from $(CONTAINER) --source Documents/eval/results.json --destination .cache/eval/results.json

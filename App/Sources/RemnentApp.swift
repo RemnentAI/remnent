@@ -4,7 +4,15 @@ import SwiftUI
 struct RemnentApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-runEval") {
+                    EvalView()
+                } else {
+                    ContentView()
+                }
+            #else
+                ContentView()
+            #endif
         }
     }
 }
