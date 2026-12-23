@@ -121,7 +121,10 @@ joins the set.
 
 ## Testing and CI
 
-- **Unit:** Swift Testing in `Packages/Core`; runs on the Mac.
+- **Unit:** Swift Testing in `Packages/Core`; runs on your Mac, and on Linux in CI, so `Core` must
+  keep building on Linux.
+- **Mac runners:** GitHub's are sometimes unavailable; `retry.yml` re-runs a job that never got
+  one, up to 5 attempts.
 - **UI:** XCUITest on the simulator, with a fake model. MLX does not run in the simulator and
   Apple's model is not available on hosted runners.
 - **Search quality:** nightly against the real pack (phase 2).

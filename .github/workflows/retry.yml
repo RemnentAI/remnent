@@ -1,0 +1,50 @@
+name: Retry when no runner
+
+# GitHub drops a job after about 15 minutes if it has no free Mac. Run it again, up to 5 attempts.
+on:
+  workflow_run:
+    workflows: ["Pull request"]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          # Re-running an old run would cancel a newer one in the same concurrency group.
+          latest=$(gh api -X GET "repos/$GH_REPO/actions/workflows/$WORKFLOW/runs" \
+            -f branch="$BRANCH" -f event="$EVENT" -f per_page=1 --jq '.workflow_runs[0].id')
+          if [ "$latest" != "$RUN" ]; then
+            echo "A newer run exists; not retrying."
+            exit 0
+          fi
+
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')
+          if [ -z "$jobs" ]; then
+            echo "No failed jobs."
+            exit 0
+          fi
+          for job in $jobs; do
+            notes=$(gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message')
+            if ! grep -q "was not acquired by Runner" <<<"$notes"; then
+              echo "Job $job failed for another reason; not retrying."
+              exit 0
+            fi
+          done
+
+          gh run rerun "$RUN" --failed
