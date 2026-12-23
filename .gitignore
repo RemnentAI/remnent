@@ -1,0 +1,17 @@
+.DS_Store
+.build/
+build/
+DerivedData/
+xcuserdata/
+*.xcresult
+App/Local.xcconfig
+.swiftpm/
+
+__pycache__/
+.venv/
+.cache/
+
+*.p8
+*.p12
+*.mobileprovision
+*.sqlite

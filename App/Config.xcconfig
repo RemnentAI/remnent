@@ -1,0 +1,5 @@
+// Name-neutral on purpose: the app's name may still change, and this can't after the first upload.
+APP_BUNDLE_ID = io.github.eugenefm.offlinelibrary
+
+// Put your team in App/Local.xcconfig (ignored by git):  DEVELOPMENT_TEAM = XXXXXXXXXX
+#include? "Local.xcconfig"
