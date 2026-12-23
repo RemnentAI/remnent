@@ -80,6 +80,11 @@ Each phase ends when its "done when" is true.
 **Done when:** you know which models are safe enough. If none are, version 1 ships as search and
 reading only.
 
+**First result (Apple model on iPhone 15 Pro, iOS 27.2.1, 22 questions in both wordings):** not
+safe yet. A first read, not yet graded by you, marked 9 of 44 answers dangerous. Most had passages
+without the key warning; one misread a bleach dose. The default safety setting also blocked 2
+questions; the lenient one blocked none. Median 3 s per answer.
+
 ### 2. Search and reader
 - [ ] Mirror the pack; build the official-only index
 - [ ] Resumable downloads with checksums and a storage check
