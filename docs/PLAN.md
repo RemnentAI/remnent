@@ -57,15 +57,17 @@ These numbers were tuned on the same questions they're measured on, so treat the
 Each phase ends when its "done when" is true.
 
 ### 0. Foundations
-- [ ] Apple Developer Program enrollment (you)
+- [x] Apple Developer Program enrollment (you)
 - [x] Repository layout, `Core` package, empty app, unit and UI test
 - [x] `pr.yml`, `release.yml`, `pages.yml`
 - [x] Test questions and search prototype in the repo
 - [x] Privacy and support pages
 - [x] Push to `RemnentAI/remnent`, turn on Pages
-- [ ] App Store Connect record, API key, GitHub secrets (you)
+- [x] App Store Connect record (you)
+- [x] Signed build running on your iPhone, installed from the Mac
+- [ ] TestFlight upload, API key, GitHub secrets (postponed)
 
-**Done when:** the empty app reaches your phone through TestFlight.
+**Done when:** the empty app runs on your phone. TestFlight can wait.
 
 ### 1. Test the risky parts on the phone
 - [ ] Time search on the Essentials pack
