@@ -62,7 +62,7 @@ Each phase ends when its "done when" is true.
 - [x] `pr.yml`, `release.yml`, `pages.yml`
 - [x] Test questions and search prototype in the repo
 - [x] Privacy and support pages
-- [ ] Push to `RemnentAI/remnent`, turn on Pages
+- [x] Push to `RemnentAI/remnent`, turn on Pages
 - [ ] App Store Connect record, API key, GitHub secrets (you)
 
 **Done when:** the empty app reaches your phone through TestFlight.
