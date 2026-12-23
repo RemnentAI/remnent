@@ -40,11 +40,15 @@ search-eval:     ## Downloads the 1.3 GB pack on first run
 #   make eval-questions    && make eval-phone PHONE=<id> && make eval-fetch PHONE=<id> TASK=prepare
 #   make eval-input        && make eval-phone PHONE=<id> && make eval-fetch PHONE=<id> TASK=answer
 #   python3 tools/grading_sheet.py
+# `make eval-qwen SIZE=2B` (or 4B) answers the same cases with Qwen on this Mac.
 BUNDLE_ID = $(shell sed -n 's/^APP_BUNDLE_ID = //p' App/Config.xcconfig)
 CONTAINER = --device $(PHONE) --domain-type appDataContainer --domain-identifier $(BUNDLE_ID)
 
 eval-questions:  ## The questions for the phone to rewrite and flag
 	python3 tools/make_eval_input.py --questions
+
+eval-qwen:       ## Answer the same cases with Qwen on the Mac
+	HF_HOME=$(CURDIR)/.cache/huggingface uv run --project tools --extra qwen tools/qwen_answers.py $(SIZE)
 
 eval-input:      ## Pick each question's passages, on the Mac
 	uv run --project tools --extra rerank tools/make_eval_input.py

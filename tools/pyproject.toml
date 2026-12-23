@@ -6,3 +6,4 @@ dependencies = []
 
 [project.optional-dependencies]
 rerank = ["fastembed"]
+qwen = ["mlx-lm; sys_platform == 'darwin'"]
