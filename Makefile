@@ -6,7 +6,11 @@ DERIVED = -derivedDataPath build/DerivedData
 export UV_CACHE_DIR = $(CURDIR)/.cache/uv
 export UV_PYTHON_INSTALL_DIR = $(CURDIR)/.cache/python
 
-.PHONY: test ui-test device-build lint format search-eval
+# TestFlight needs a new number for every upload; GitHub's release workflow numbers them the same way.
+BUILD_NUMBER := $(shell date -u +%Y%m%d%H%M)
+ARCHIVE = build/Remnent.xcarchive
+
+.PHONY: test ui-test device-build archive testflight lint format search-eval
 
 test:            ## Unit tests, on the Mac
 	swift test --package-path Packages/Core
@@ -16,6 +20,12 @@ ui-test:         ## UI tests, in the simulator
 
 device-build:    ## Compile for a real iPhone, without signing
 	xcodebuild build -project $(PROJECT) -scheme Remnent -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO $(DERIVED)
+
+archive:         ## Signed release build; needs your team in App/Local.xcconfig
+	xcodebuild archive -project $(PROJECT) -scheme Remnent -destination 'generic/platform=iOS' -archivePath $(ARCHIVE) -allowProvisioningUpdates $(DERIVED) CURRENT_PROJECT_VERSION=$(BUILD_NUMBER)
+
+testflight: test archive  ## Upload to TestFlight from this Mac
+	xcodebuild -exportArchive -archivePath $(ARCHIVE) -exportOptionsPlist App/ExportOptions.plist -exportPath build/export -allowProvisioningUpdates
 
 lint:
 	swift format lint --strict --recursive --configuration .swift-format App Packages tools
