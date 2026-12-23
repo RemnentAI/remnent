@@ -31,8 +31,11 @@ Update it to iOS 27.2 or later for the 8K context window.
   downloaded from Hugging Face, pinned by revision and checksum.
 - **One turn:** search → show sources → rewrite the query → search again → rerank → answer from the
   top 5 passages → the app adds citations and flags numbers not found in the sources.
-- **Safety:** official sources are always searched. Hand-reviewed cards cover carbon monoxide, severe
-  bleeding, poisoning and similar.
+- **No advice of our own:** the model only restates the source text, and the sources are linked
+  under every answer. No safety cards.
+- **Sensitive topics:** a word list and the model both check each question; either can flag it. A
+  flagged question shows a general notice to check the linked sources, and is answered from official
+  sources only.
 
 ## Search settings (measured)
 
@@ -85,6 +88,13 @@ safe yet. A first read, not yet graded by you, marked 9 of 44 answers dangerous.
 without the key warning; one misread a bleach dose. The default safety setting also blocked 2
 questions; the lenient one blocked none. Median 3 s per answer.
 
+**Second result (restate-only instructions, rewrite on the phone, official sources when flagged):**
+a first read marked 5 of 44 dangerous, misleading or broken, the worst giving a dish-disinfecting
+bleach dose for drinking water. Far more answers were non-answers; expected facts in answers fell
+from 42%/36% to 30%/20% (original/casual). Symptom questions pulled in genetics and specialist
+pages. The word list flagged 42 of 44 test questions and none of 8 everyday ones (it was partly
+tuned on these); the model was a poor judge and was dropped.
+
 ### 2. Search and reader
 - [ ] Mirror the pack; build the official-only index
 - [ ] Resumable downloads with checksums and a storage check
@@ -95,7 +105,7 @@ questions; the lenient one blocked none. Median 3 s per answer.
 
 ### 3. Answers
 - [ ] Query rewrite, rerank, context budget (read `contextSize`), streaming, Stop
-- [ ] App-owned citations, number check, safety cards (wording reviewed by you)
+- [ ] App-owned citations, number check, sensitive-topic notice (wording approved by you)
 - [ ] Fall back to search results when the model is unavailable or refuses
 
 **Done when:** it passes the release test.

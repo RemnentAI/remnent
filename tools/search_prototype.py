@@ -108,13 +108,14 @@ class Library:
         found = sorted((w for w in words if self.frequency[w]), key=self.frequency.get)
         return found[:count] or words[:count]
 
-    def candidates(self, words):
-        """Official sources with any of the words, plus the whole library with the rarest words."""
+    def candidates(self, words, official_only=False):
+        """Official sources with any of the words, plus the whole library (or them again) with the rarest words."""
         if not words:
             return []
         lists = [self._match(self.official, " OR ".join(quoted(words)))]
         for count in (3, 2):
-            narrow = self._match(self.db, " ".join(quoted(self.rarest(words, count))))
+            rare = " ".join(quoted(self.rarest(words, count)))
+            narrow = self._match(self.official if official_only else self.db, rare)
             if len(narrow) >= 10:
                 break
         lists.append(narrow)
@@ -163,9 +164,9 @@ def load_reranker():
     return TextCrossEncoder("Xenova/ms-marco-MiniLM-L-6-v2")
 
 
-def reranked(library, model, question, rewrite):
+def reranked(library, model, question, rewrite, official_only=False):
     """The full pipeline: 20 candidates, re-sorted against the question and rewrite, best 5."""
-    pool = library.top(library.candidates(words_for(question, rewrite)), 20)
+    pool = library.top(library.candidates(words_for(question, rewrite), official_only), 20)
     query = " ".join([question, *rewrite])
     scores = model.rerank(query, [(p["title"] + ". " + p["text"])[:700] for p in pool])
     return [p for _, p in sorted(zip(scores, pool), key=lambda pair: -pair[0])][:5]

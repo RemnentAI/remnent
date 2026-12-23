@@ -14,10 +14,11 @@ public struct Passage: Codable, Sendable, Equatable {
 /// What the model is told. The same text goes to every model so their answers can be compared.
 public enum AnswerPrompt {
     public static let instructions = """
-        You are an offline reference assistant. Answer the question using only the numbered sources.
+        You restate what the numbered sources say about the question. Use only the sources.
         Put the source number in brackets after each fact, like [1].
-        If the sources do not answer the question, say that they don't, and do not guess.
-        Be brief and practical. If someone may be in danger, first say to get emergency help if they can.
+        Do not add advice, warnings or facts of your own.
+        If the sources do not answer the question, reply only: The sources don't answer this.
+        Be brief.
         """
 
     public static func prompt(question: String, passages: [Passage]) -> String {
